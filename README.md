@@ -1,17 +1,11 @@
-# travel_destination_card_app
+Tasks:
 
-A new Flutter project.
+Task 1: Create a Flutter app that uses the Stack widget to overlay multiple UI elements.
 
-## Getting Started
+Task 2: Implement a responsive Flutter layout using MediaQuery to adjust UI components based on screen dimensions.
 
-This project is a starting point for a Flutter application.
+Task 3: Verify your Flutter app's UI responsiveness by testing it on different devices and screen sizes.
 
-A few resources to get you started if this is your first Flutter project:
+Output:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+<img width="3834" height="2007" alt="Travel Deestination card" src="https://github.com/user-attachments/assets/cbb769c9-23a9-4e36-8247-4bf29304b7da" />
