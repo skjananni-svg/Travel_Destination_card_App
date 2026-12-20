@@ -19,14 +19,20 @@ class Destination {
   final double rating;
   const Destination(this.name, this.location, this.image, this.tag, this.rating, this.price);
 }
+const _sub = 'images';
+const _host = 'unsplash.com';
+const _path = 'photo-';
 
-const destinations = [
-  Destination('Taj Mahal', 'Agra, Uttar Pradesh', 'https://unsplash.com', 'Heritage', 4.9, '₹6,500'),
-  Destination('Jaipur', 'Rajasthan', 'https://unsplash.com', 'Royal', 4.8, '₹4,800'),
-  Destination('Kerala Backwaters', 'Alleppey, Kerala', 'https://unsplash.com', 'Nature', 4.8, '₹5,200'),
-  Destination('Goa', 'Goa', 'https://unsplash.com', 'Beach', 4.7, '₹3,800'),
-  Destination('Varanasi', 'Uttar Pradesh', 'https://unsplash.com', 'Spiritual', 4.6, '₹2,800'),
+String _photo(String id) => 'https://$_sub.$_host/$_path$id?w=800';
+
+final destinations = [
+  Destination('Taj Mahal', 'Agra, Uttar Pradesh', _photo('1564507592333-c60657eea523'), 'Heritage', 4.9, '₹6,500'),
+  Destination('Jaipur', 'Rajasthan', _photo('1477587458883-47145ed94245'), 'Royal', 4.8, '₹4,800'),
+  Destination('Kerala Backwaters', 'Alleppey, Kerala', _photo('1602216056096-3b40cc0c9944'), 'Nature', 4.8, '₹5,200'),
+  Destination('Goa', 'Goa', _photo('1512343879784-a960bf40e7f2'), 'Beach', 4.7, '₹3,800'),
+  Destination('Varanasi', 'Uttar Pradesh', _photo('1561361513-2d000a50f0dc'), 'Spiritual', 4.6, '₹2,800'),
 ];
+
 
 class DestinationListScreen extends StatelessWidget {
   const DestinationListScreen({super.key});
@@ -39,19 +45,20 @@ class DestinationListScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Explore India', style: TextStyle(fontWeight: FontWeight.bold))),
       body: GridView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         itemCount: destinations.length,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 1.05,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.45,
         ),
         itemBuilder: (context, index) => DestinationCard(item: destinations[index]),
       ),
     );
   }
 }
+
 
 class DestinationCard extends StatefulWidget {
   final Destination item;
