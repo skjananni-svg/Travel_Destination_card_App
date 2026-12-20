@@ -21,69 +21,6 @@ class TravelApp extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Responsive helper: reads MediaQuery once and exposes sizing decisions
-// ---------------------------------------------------------------------------
-class Responsive {
-  final double width;
-  final double height;
-  final Orientation orientation;
-  final EdgeInsets safePadding;
-
-  Responsive._(this.width, this.height, this.orientation, this.safePadding);
-
-  factory Responsive.of(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    return Responsive._(
-      size.width,
-      size.height,
-      MediaQuery.orientationOf(context),
-      MediaQuery.paddingOf(context),
-    );
-  }
-
-  // Breakpoints (based on screen width)
-  bool get isMobile => width < 600;
-  bool get isTablet => width >= 600 && width < 1000;
-  bool get isDesktop => width >= 1000;
-  bool get isLandscape => orientation == Orientation.landscape;
-
-  /// Number of grid columns for the current screen.
-  int get columns {
-    if (isDesktop) return 3;
-    if (isTablet) return 2;
-    // Phones: switch to 2 columns in landscape so cards don't get huge.
-    return isLandscape ? 2 : 1;
-  }
-
-  /// Width / height ratio of each card.
-  double get cardAspectRatio {
-    if (isDesktop) return 0.95;
-    if (isTablet) return 1.0;
-    return isLandscape ? 1.1 : 1.15;
-  }
-
-  /// Outer padding around the grid.
-  double get pagePadding => isDesktop ? 32 : (isTablet ? 24 : 16);
-
-  /// Space between cards.
-  double get gap => isDesktop ? 28 : (isTablet ? 22 : 16);
-
-  /// Content never stretches wider than this on very large screens.
-  double get maxContentWidth => 1200;
-
-  // Text sizes scale with the breakpoint
-  double get titleSize => isDesktop ? 28 : (isTablet ? 25 : 22);
-  double get subtitleSize => isDesktop ? 16 : (isTablet ? 15 : 14);
-  double get priceSize => isDesktop ? 17 : (isTablet ? 16 : 15);
-
-  // Inner card padding
-  double get cardInset => isDesktop ? 24 : (isTablet ? 20 : 16);
-
-  /// Space reserved on the right for the Book button, so text never collides.
-  double get bookButtonReserve => isMobile ? 100 : 120;
-}
-
-// ---------------------------------------------------------------------------
 // Data model
 // ---------------------------------------------------------------------------
 class Destination {
@@ -91,7 +28,7 @@ class Destination {
   final String country;
   final String imageUrl;
   final double rating;
-  final int pricePerNight; // in rupees
+  final int pricePerNight;
   final String tag;
   final List<Color> fallbackColors;
 
@@ -175,7 +112,83 @@ String formatRupees(int amount) {
 }
 
 // ---------------------------------------------------------------------------
-// List screen: grid whose columns/spacing adapt to the screen
+// Responsive helper: every size decision lives here, driven by MediaQuery
+// ---------------------------------------------------------------------------
+enum ScreenType { mobile, tablet, desktop }
+
+class Responsive {
+  Responsive._(this.screenSize, this.orientation);
+
+  /// Reads the current screen size and orientation from MediaQuery.
+  /// Calling MediaQuery.sizeOf / orientationOf makes the widget rebuild
+  /// automatically when the window is resized or the device is rotated.
+  factory Responsive.of(BuildContext context) => Responsive._(
+        MediaQuery.sizeOf(context),
+        MediaQuery.orientationOf(context),
+      );
+
+  final Size screenSize;
+  final Orientation orientation;
+
+  static const double maxContentWidth = 1200;
+
+  double get width => screenSize.width;
+  double get height => screenSize.height;
+
+  ScreenType get type {
+    if (width < 600) return ScreenType.mobile;
+    if (width < 1024) return ScreenType.tablet;
+    return ScreenType.desktop;
+  }
+
+  bool get isLandscape => orientation == Orientation.landscape;
+
+  /// Number of card columns for the current screen.
+  int get columns {
+    switch (type) {
+      case ScreenType.mobile:
+        // A phone in landscape has room for two cards side by side.
+        return isLandscape ? 2 : 1;
+      case ScreenType.tablet:
+        return 2;
+      case ScreenType.desktop:
+        return 3;
+    }
+  }
+
+  double get pagePadding => type == ScreenType.mobile ? 16 : 24;
+  double get gridSpacing => type == ScreenType.mobile ? 16 : 24;
+
+  /// Width actually used by content (capped on very wide screens).
+  double get contentWidth =>
+      width > maxContentWidth ? maxContentWidth : width;
+
+  /// Width of a single card, computed from the layout above.
+  double get cardWidth =>
+      (contentWidth - pagePadding * 2 - gridSpacing * (columns - 1)) /
+      columns;
+
+  /// Card height scales with screen height but stays within sensible bounds.
+  double get cardHeight {
+    final h = isLandscape ? height * 0.65 : height * 0.36;
+    return h.clamp(240.0, 380.0);
+  }
+
+  /// Multiplier applied to font sizes and icons.
+  double get fontScale {
+    switch (type) {
+      case ScreenType.mobile:
+        return 1.0;
+      case ScreenType.tablet:
+        return 1.1;
+      case ScreenType.desktop:
+        return 1.2;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// List screen: a responsive grid
 // ---------------------------------------------------------------------------
 class DestinationListScreen extends StatelessWidget {
   const DestinationListScreen({super.key});
@@ -190,24 +203,26 @@ class DestinationListScreen extends StatelessWidget {
           'Explore India',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: r.isMobile ? 22 : 26,
+            fontSize: 22 * r.fontScale,
           ),
         ),
         centerTitle: false,
       ),
       body: SafeArea(
+        // Center + ConstrainedBox stops cards from stretching on huge screens.
         child: Center(
-          // Keep the grid from stretching across ultra-wide screens
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: r.maxContentWidth),
+            constraints: const BoxConstraints(
+              maxWidth: Responsive.maxContentWidth,
+            ),
             child: GridView.builder(
               padding: EdgeInsets.all(r.pagePadding),
               itemCount: destinations.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: r.columns,
-                crossAxisSpacing: r.gap,
-                mainAxisSpacing: r.gap,
-                childAspectRatio: r.cardAspectRatio,
+                mainAxisSpacing: r.gridSpacing,
+                crossAxisSpacing: r.gridSpacing,
+                mainAxisExtent: r.cardHeight,
               ),
               itemBuilder: (context, index) =>
                   DestinationCard(destination: destinations[index]),
@@ -220,7 +235,7 @@ class DestinationListScreen extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// The Stack-based card (sizes come from Responsive)
+// The Stack-based card (now responsive)
 // ---------------------------------------------------------------------------
 class DestinationCard extends StatefulWidget {
   final Destination destination;
@@ -237,11 +252,15 @@ class _DestinationCardState extends State<DestinationCard> {
   Widget build(BuildContext context) {
     final d = widget.destination;
     final r = Responsive.of(context);
-    final inset = r.cardInset;
+    final s = r.fontScale;
+
+    // Space reserved on the right of the title block for the Book button.
+    final bookButtonSpace = (r.cardWidth * 0.32).clamp(110.0, 180.0);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
-      // The card fills whatever size the grid cell gives it.
+      // The grid cell already gives the card a fixed height and width,
+      // so the Stack simply fills it.
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -264,8 +283,8 @@ class _DestinationCardState extends State<DestinationCard> {
                   end: Alignment.bottomRight,
                 ),
               ),
-              child: const Icon(Icons.landscape,
-                  size: 64, color: Colors.white54),
+              child: Icon(Icons.landscape,
+                  size: 64 * s, color: Colors.white54),
             ),
           ),
 
@@ -287,10 +306,11 @@ class _DestinationCardState extends State<DestinationCard> {
 
           // Layer 3: Tag badge (top-left)
           Positioned(
-            top: inset,
-            left: inset,
+            top: 16,
+            left: 16,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: EdgeInsets.symmetric(
+                  horizontal: 12 * s, vertical: 6 * s),
               decoration: BoxDecoration(
                 color: Colors.white.withOpacity(0.9),
                 borderRadius: BorderRadius.circular(20),
@@ -298,7 +318,7 @@ class _DestinationCardState extends State<DestinationCard> {
               child: Text(
                 d.tag,
                 style: TextStyle(
-                  fontSize: r.isMobile ? 12 : 13,
+                  fontSize: 12 * s,
                   fontWeight: FontWeight.w600,
                   color: Colors.black87,
                 ),
@@ -308,12 +328,13 @@ class _DestinationCardState extends State<DestinationCard> {
 
           // Layer 4: Favorite button (top-right)
           Positioned(
-            top: inset / 2,
-            right: inset / 2,
+            top: 8,
+            right: 8,
             child: IconButton(
               style: IconButton.styleFrom(
                 backgroundColor: Colors.white.withOpacity(0.9),
               ),
+              iconSize: 24 * s,
               icon: Icon(
                 _isFavorite ? Icons.favorite : Icons.favorite_border,
                 color: _isFavorite ? Colors.red : Colors.black87,
@@ -322,12 +343,13 @@ class _DestinationCardState extends State<DestinationCard> {
             ),
           ),
 
-          // Layer 5: Rating chip (right side, above the Book button)
+          // Layer 5: Rating chip (right side)
           Positioned(
-            right: inset,
-            bottom: inset + 56,
+            right: 16,
+            bottom: 70 + 20 * s,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: EdgeInsets.symmetric(
+                  horizontal: 10 * s, vertical: 6 * s),
               decoration: BoxDecoration(
                 color: Colors.black.withOpacity(0.55),
                 borderRadius: BorderRadius.circular(16),
@@ -335,13 +357,14 @@ class _DestinationCardState extends State<DestinationCard> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.star, color: Colors.amber, size: 16),
+                  Icon(Icons.star, color: Colors.amber, size: 16 * s),
                   const SizedBox(width: 4),
                   Text(
                     d.rating.toString(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
+                      fontSize: 14 * s,
                     ),
                   ),
                 ],
@@ -351,9 +374,9 @@ class _DestinationCardState extends State<DestinationCard> {
 
           // Layer 6: Title, location and price (bottom-left)
           Positioned(
-            left: inset,
-            bottom: inset,
-            right: inset + r.bookButtonReserve,
+            left: 20,
+            bottom: 20,
+            right: bookButtonSpace,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -364,24 +387,22 @@ class _DestinationCardState extends State<DestinationCard> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: r.titleSize,
+                    fontSize: 24 * s,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.location_on,
-                        color: Colors.white70, size: 16),
+                    Icon(Icons.location_on,
+                        color: Colors.white70, size: 16 * s),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
                         d.country,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: r.subtitleSize,
-                        ),
+                            color: Colors.white70, fontSize: 14 * s),
                       ),
                     ),
                   ],
@@ -391,7 +412,7 @@ class _DestinationCardState extends State<DestinationCard> {
                   '${formatRupees(d.pricePerNight)} / night',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: r.priceSize,
+                    fontSize: 15 * s,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -401,15 +422,19 @@ class _DestinationCardState extends State<DestinationCard> {
 
           // Layer 7: Book button (bottom-right)
           Positioned(
-            right: inset,
-            bottom: inset,
+            right: 16,
+            bottom: 20,
             child: FilledButton(
+              style: FilledButton.styleFrom(
+                padding: EdgeInsets.symmetric(
+                    horizontal: 20 * s, vertical: 12 * s),
+              ),
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Booking ${d.name}...')),
                 );
               },
-              child: const Text('Book'),
+              child: Text('Book', style: TextStyle(fontSize: 14 * s)),
             ),
           ),
         ],
